@@ -3,7 +3,7 @@
 <head>
 <!--
   LPR Repeat Analytics — ระบบตรวจหาทะเบียนรถยนต์เข้าใช้บริการซ้ำ (ศูนย์การค้าซีคอนบางแค)
-  ไฟล์: LPR_Repeat_Analytics_v14.html  ·  คู่กับ Code_LPR_v3.gs (BACKEND_VERSION = 3)
+  ไฟล์: LPR_Repeat_Analytics_v16.html  ·  คู่กับ Code_LPR_v4.gs (BACKEND_VERSION = 4)
   ─────────────────────────────────────────────────────────────────────────────
   สรุป PROJECT (ย่อ — ฉบับเต็มอยู่ใน PROJECT.md)
   • ข้อมูลต้นทาง: โฟลเดอร์ D:\งานข้อมูล LPR\LPR ปี.xx\xx.เดือน ...\YYYYMMDD_enter.csv / YYYYMMDD_exit.csv
@@ -16,6 +16,10 @@
   • ตัวเลขอ้างอิง (ตรวจด้วย Python แล้ว): 1–11 ต.ค. 69 รถเข้า 92,444 ครั้ง · 68,303 คัน · กลับมาซ้ำ (≥ 2 วัน) 11,877 คัน
   ─────────────────────────────────────────────────────────────────────────────
   ประวัติเวอร์ชัน
+  v16 (21 พ.ย. 2569) — ดึงข้อมูลเร็วขึ้น: Code v4 action=boot (รายชื่อไฟล์+ชุดข้อมูล+รายชื่อร่วม คำขอเดียว) · ไม่ไล่โฟลเดอร์ปีเก่า · จำโครงโฟลเดอร์/รายชื่อไฟล์
+       · เครื่องใหม่: ดึงใหม่สุดก่อน + โชว์แดชบอร์ดทันทีที่ได้ครึ่งเดือนล่าสุด แล้วดึงย้อนหลังต่อ (มีแถบบอกความคืบหน้า) · ชุดข้อมูลพร้อมกัน 2 / ไฟล์พร้อมกัน 4
+  v15 (21 พ.ย. 2569) — มือถือ: หัวแอปแถวเดียว (ปุ่มไอคอน) · แถบเมนูล่าง 5 ปุ่ม (ภาพรวม/ค้นหา/เข้าซ้ำ/เวลาจอด/เพิ่มเติม) · แผ่นเมนูเพิ่มเติม (เฝ้าระวัง/คุณภาพ/ข้อมูล Drive/ตั้งค่า + ซิงค์/การ์ด LINE/รายงาน)
+       · แถบช่วงเวลากระชับ 3 แถว · คอมพิวเตอร์คงแท็บด้านบนเหมือนเดิม
   v14 (14 พ.ย. 2569) — ตรวจทานรอบ v13: รายงาน/ข้อสังเกต/สรุปผู้บริหาร/การ์ด LINE ระบุงวดเทียบตามโหมด (งวดก่อน หรือ ช่วงเดียวกันปีก่อน) ให้ตรงกันทุกจุด
        · รายงานหน้า 3 ระบุที่มาข้อมูล (Google Drive + เวลาซิงค์ล่าสุด + จำนวนรายชื่อไม่นับ) · แถบเตือนเมื่อข้อมูลล่าสุดเก่ากว่า 1 วัน
   v13 (14 พ.ย. 2569) — ดึงข้อมูลจาก Google Drive อย่างเดียว (อัตโนมัติ: เปิดแอป/ทุก 15 นาที/กลับมาที่แอป/ออนไลน์) · เอานำเข้าจากเครื่อง/เชื่อมโฟลเดอร์ออก
@@ -597,6 +601,91 @@ body.fx-full .topbar{animation:frameFlow 16s ease-in-out infinite}
 @keyframes syncPulse{50%{transform:scale(.9);box-shadow:0 0 0 8px color-mix(in srgb,var(--pri) 18%,transparent)}}
 @media(max-width:640px){.sync-hero .btn{flex:1 1 100%}}
 .sync-rules{margin:12px 0 0;padding-left:20px;font-size:13.5px;color:var(--ink-soft);display:flex;flex-direction:column;gap:4px}
+
+/* =====================================================================
+   v15: มือถือ (≤ 640px) — หัวแอปแถวเดียว · แถบเมนูล่าง + แผ่นเมนู "เพิ่มเติม" · แถบช่วงเวลากระชับ
+   คอม/แท็บเล็ตยังเป็นแท็บด้านบนเหมือนเดิม
+   ===================================================================== */
+.bnav,.sheet{display:none}
+@media(max-width:640px){
+  /* หัวแอป: โลโก้ + ชื่อ + ปุ่มไอคอน (เหลือแถวเดียว ~56px — เดิมกินจอ ~40%) */
+  .topbar{padding:calc(6px + var(--safe-t)) calc(10px + var(--safe-r)) 6px calc(10px + var(--safe-l))}
+  .topbar-in{padding:0}
+  .tb-row{flex-wrap:nowrap;gap:6px}
+  .brand{flex:1 1 auto;gap:8px}
+  .brand img{width:34px;height:34px;border-radius:10px}
+  .brand .t1{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .brand .t2{display:none}
+  .topbar .qsearch,.topbar #dataChip,.mobile-tabs{display:none}
+  .tb-actions{flex-wrap:nowrap;gap:5px}
+  .tb-actions .btn{width:38px;min-height:38px;padding:0;border-radius:12px}
+  .tb-actions .btn>span{display:none}
+  .tb-actions #btnLine{display:none} /* อยู่ในเมนู "เพิ่มเติม" */
+  /* แผงเนื้อหา: เต็มกว้าง ขอบมนด้านบน · เว้นที่ให้แถบเมนูล่าง */
+  .panel{margin:0;border-radius:22px 22px 0 0;min-height:calc(100dvh - 60px);padding-top:4px}
+  main{padding:6px 12px calc(96px + var(--safe-b))}
+  /* แถบช่วงเวลา: 3 แถวสั้น ๆ กดง่าย */
+  .toolbar{padding:10px 12px 2px;gap:8px}
+  #segType{display:flex;width:100%}
+  #segType button{flex:1 1 0;padding:0 4px;font-size:13px;min-height:36px}
+  .datebox{width:100%;gap:6px}
+  .datebox input[type=date]{flex:1 1 auto;min-width:0;max-width:none}
+  .datebox .be-lbl{display:none}
+  .datebox{flex-wrap:wrap}
+  .datebox #btnPrev,.datebox #btnNext{flex:0 0 40px}
+  .datebox input[type=date]{flex:1 1 0}
+  #segCmp{flex:1 1 100%;display:flex}
+  #segCmp button{flex:1 1 0;padding:0 8px;font-size:12.5px}
+  #customBox{flex:1 1 100%;order:5}
+  #customBox input[type=date]{flex:1 1 0;min-width:0}
+  .period-title{margin-top:2px;gap:6px}
+  .period-title h2{font-size:17px;flex:1 1 100%}
+  .period-title .cmp{font-size:12px;line-height:1.45}
+  .card{padding:14px;border-radius:18px}
+  .banner{font-size:13px;padding:8px 12px;border-radius:14px;margin-bottom:8px;gap:8px;line-height:1.5}
+  .card h3{font-size:15px}
+  .g-kpi{gap:10px}
+  .kpi .v{font-size:22px}
+  .kpi{padding:12px}
+  .kpi .ic{width:32px;height:32px}
+  .kpi .ic svg{width:16px;height:16px}
+  .kpi .v{margin-top:6px}
+  .kpi .spark{height:26px;margin-top:4px}
+  .grid{gap:12px}
+  #toasts{bottom:calc(84px + var(--safe-b))}
+  /* แถบเมนูล่าง */
+  .bnav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;z-index:45;left:8px;right:8px;bottom:calc(8px + var(--safe-b));
+    background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);
+    border:1px solid var(--line);border-radius:22px;box-shadow:0 14px 34px -14px rgba(20,38,26,.45);padding:6px 4px}
+  .bnav .bn{all:unset;box-sizing:border-box;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;border-radius:16px;
+    color:var(--ink-mute);font-family:Prompt;font-size:11.5px;font-weight:500;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color .2s,background .25s}
+  .bnav .bn svg{width:22px;height:22px;transition:transform .25s cubic-bezier(.2,1.4,.4,1)}
+  .bnav .bn.on{color:#2e7d32;background:color-mix(in srgb,#43a047 14%,transparent)}
+  [data-theme="dark"] .bnav .bn.on{color:#81c784;background:rgba(102,187,106,.16)}
+  .bnav .bn.on svg{transform:translateY(-1px) scale(1.08)}
+  .bnav .bn:active{transform:scale(.94)}
+  .bnav .bn.on::after{content:"";position:absolute;top:3px;width:18px;height:3px;border-radius:3px;background:#43a047}
+  .bn-dot{position:absolute;top:8px;right:calc(50% - 16px);width:9px;height:9px;border-radius:50%;background:#e53935;box-shadow:0 0 0 2px var(--card)}
+  /* แผ่นเมนู "เพิ่มเติม" (เลื่อนขึ้นจากด้านล่าง) */
+  .sheet{display:block;position:fixed;inset:0;z-index:60}
+  .sheet[hidden]{display:none}
+  .sheet-bg{position:absolute;inset:0;background:rgba(12,26,16,.45);animation:fadeIn .2s ease both}
+  .sheet-in{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:24px 24px 0 0;padding:8px 16px calc(18px + var(--safe-b));box-shadow:0 -14px 40px -18px rgba(0,0,0,.5);animation:sheetUp .3s cubic-bezier(.2,.9,.2,1) both;max-height:85dvh;overflow:auto}
+  @keyframes sheetUp{from{transform:translateY(100%)}}
+  .sheet-grip{width:42px;height:5px;border-radius:5px;background:var(--line);margin:2px auto 10px}
+  .sheet-h{font-family:Prompt;font-weight:700;font-size:14px;color:var(--ink-soft);margin:0 2px 8px}
+  .sh-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .sh-it{all:unset;box-sizing:border-box;position:relative;display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:16px;border:1px solid var(--line);background:var(--card2);cursor:pointer;min-height:92px}
+  .sh-it i{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:color-mix(in srgb,#43a047 16%,transparent);color:#2e7d32;margin-bottom:4px}
+  .sh-it i svg{width:18px;height:18px}
+  .sh-it b{font-family:Prompt;font-size:14.5px;color:var(--ink)}
+  .sh-it small{font-size:12px;color:var(--ink-mute)}
+  .sh-it.on{border-color:#43a047;background:color-mix(in srgb,#43a047 10%,var(--card))}
+  .sh-it .badge{position:absolute;top:10px;right:10px;background:#e53935;color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:0 7px;line-height:1.7}
+  .sh-acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .sh-acts .btn{min-height:46px;padding:0 6px;font-size:13px}
+  body.locked .bnav{visibility:hidden}
+}
 </style>
 </head>
 <body class="locked fx-full">
@@ -790,7 +879,7 @@ body.fx-full .topbar{animation:frameFlow 16s ease-in-out infinite}
           <ol class="steps" style="margin-top:10px">
             <li><span>✅ ซิงค์โฟลเดอร์ <code>D:\งานข้อมูล LPR</code> ขึ้น Google Drive แล้ว</span></li>
             <li><span>ล็อกอินบัญชี Google ที่เป็นเจ้าของโฟลเดอร์ แล้วเปิด <b>script.google.com</b> → <b>โครงการใหม่</b></span></li>
-            <li><span>ลบโค้ดเดิมในหน้า <code>Code.gs</code> ทั้งหมด → วางโค้ดจากไฟล์ <code>Code_LPR_v3.gs</code> → กด 💾 บันทึก (รหัสโฟลเดอร์ใส่ไว้ในโค้ดแล้ว)</span></li>
+            <li><span>ลบโค้ดเดิมในหน้า <code>Code.gs</code> ทั้งหมด → วางโค้ดจากไฟล์ <code>Code_LPR_v4.gs</code> → กด 💾 บันทึก (รหัสโฟลเดอร์ใส่ไว้ในโค้ดแล้ว)</span></li>
             <li><span>เลือกฟังก์ชัน <code>testSetup</code> → กด <b>เรียกใช้ (Run)</b> → อนุญาตสิทธิ์ (ขั้นสูง → ไปที่โครงการ) → ดูบันทึกว่าพบไฟล์</span></li>
             <li><span><b>การทำให้ใช้งานได้ (Deploy)</b> → การทำให้ใช้งานได้รายการใหม่ → ⚙️ เลือก <b>เว็บแอป</b> · เรียกใช้ในฐานะ: <b>ฉัน</b> · ผู้ที่มีสิทธิ์เข้าถึง: <b>ทุกคน</b> → Deploy → คัดลอก URL ที่ลงท้าย <code>/exec</code> มาวางด้านบน</span></li>
             <li><span>กด "ทดสอบการเชื่อมต่อ" → "ซิงค์ข้อมูลตอนนี้"</span></li>
@@ -818,7 +907,7 @@ body.fx-full .topbar{animation:frameFlow 16s ease-in-out infinite}
         <div class="field" style="margin-top:6px"><label>กลุ่มที่ไม่นับเป็นลูกค้า</label><div id="sGroups" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px"></div><div class="hint">ค่าเริ่มต้น: กลุ่มที่มีคำว่า Staff</div></div>
         <div class="field" style="margin-top:12px"><label for="sStaff">รายชื่อทะเบียนที่ไม่นับเป็นลูกค้า <span class="tag mute" id="sStaffN">0 ทะเบียน</span></label>
           <textarea class="inp" id="sStaff" rows="5" style="padding:10px 12px;min-height:110px;font-family:Prompt" placeholder="พิมพ์ทีละบรรทัด เช่น&#10;1กฬ1922&#10;4ฒฉ720"></textarea>
-          <div class="hint">สำหรับรถพนักงาน/ผู้เช่าที่ยังไม่ได้ลงทะเบียนกลุ่มในระบบ LPR · เพิ่มได้จากหน้า "รถเข้าซ้ำ" (ปุ่ม 🚫) · <span id="staffSyncHint">ใช้ร่วมทุกเครื่องผ่าน Google Drive (ต้องใช้ Code_LPR_v3.gs)</span></div>
+          <div class="hint">สำหรับรถพนักงาน/ผู้เช่าที่ยังไม่ได้ลงทะเบียนกลุ่มในระบบ LPR · เพิ่มได้จากหน้า "รถเข้าซ้ำ" (ปุ่ม 🚫) · <span id="staffSyncHint">ใช้ร่วมทุกเครื่องผ่าน Google Drive (ต้องใช้ Code_LPR_v4.gs)</span></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn sm pri" id="btnStaffSave">บันทึกรายชื่อ</button><button class="btn sm" id="btnStaffCsv">⬇ ส่งออก CSV</button></div></div>
       </div>
       <div class="card">
@@ -835,6 +924,28 @@ body.fx-full .topbar{animation:frameFlow 16s ease-in-out infinite}
   </section>
 </main>
   </div><!-- /panel -->
+  <!-- v15: แถบเมนูล่างสำหรับมือถือ (≤ 640px) — เมนูหลัก 4 + "เพิ่มเติม" (ใช้นิ้วโป้งกดง่าย) -->
+  <nav class="bnav" id="bnav" aria-label="เมนูหลัก">
+    <button class="tab bn" data-tab="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>ภาพรวม</span></button><button class="tab bn" data-tab="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span>ค้นหา</span></button><button class="tab bn" data-tab="repeat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg><span>เข้าซ้ำ</span></button><button class="tab bn" data-tab="dwell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg><span>เวลาจอด</span></button>
+    <button class="bn more" id="bnMore" aria-haspopup="dialog" aria-controls="moreSheet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>เพิ่มเติม</span><i class="bn-dot" id="moreDot" hidden></i></button>
+  </nav>
+  <div class="sheet" id="moreSheet" hidden role="dialog" aria-modal="true" aria-label="เมนูเพิ่มเติม">
+    <div class="sheet-bg" data-close="1"></div>
+    <div class="sheet-in">
+      <div class="sheet-grip"></div>
+      <div class="sheet-h">เมนูเพิ่มเติม</div>
+      <div class="sh-grid" id="sheetTabs">
+        <button class="tab sh-it" data-tab="watch"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></i><b>เฝ้าระวัง</b><small>ทะเบียนที่ต้องจับตา</small><span class="badge" id="watchBadge2" hidden></span></button><button class="tab sh-it" data-tab="quality"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 3 7v6c0 5 4 8 9 9 5-1 9-4 9-9V7z"/><path d="m9 12 2 2 4-4"/></svg></i><b>คุณภาพข้อมูล</b><small>ไฟล์ขาด/แถวผิดรูปแบบ</small></button><button class="tab sh-it" data-tab="import"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 7.9"/><path d="M12 12v8m0 0-3-3m3 3 3-3"/></svg></i><b>ข้อมูล Drive</b><small>สถานะการซิงค์</small></button><button class="tab sh-it" data-tab="settings"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></i><b>ตั้งค่า</b><small>รายชื่อไม่นับ · ธีม</small></button>
+      </div>
+      <div class="sheet-h" style="margin-top:12px">ทำรายการ</div>
+      <div class="sh-acts">
+        <button class="btn" data-act="sync">🔄 ซิงค์ตอนนี้</button>
+        <button class="btn" data-act="line">💬 การ์ด LINE</button>
+        <button class="btn pri" data-act="report">📄 รายงาน A4</button>
+      </div>
+    </div>
+  </div>
+
   </div>
 </div>
 
@@ -1401,8 +1512,8 @@ if (typeof module !== 'undefined') module.exports = LPR;
 /* ===================================================================
  * APP — UI / นำเข้าข้อมูล / รายงาน / หน้าโลโก้
  * =================================================================== */
-const APP_VERSION = 14;
-const BACKEND_VERSION = 3;          // ต้องตรงกับ VERSION ใน Code_LPR_v2.gs
+const APP_VERSION = 16;
+const BACKEND_VERSION = 4;          // ต้องตรงกับ VERSION ใน Code_LPR_v4.gs
 let APP_BUSY = false;
 // URL ของ Apps Script (Code_LPR_v2.gs ที่ Deploy แล้ว) — ฝังไว้ให้ทุกเครื่องเปิดแล้วซิงค์ได้ทันที ไม่ต้องวาง URL เอง
 // ถ้า Deploy ใหม่แบบ "New deployment" (ได้ URL ใหม่) ให้แก้บรรทัดนี้ · ถ้าแค่ "New version" URL เดิม ไม่ต้องแก้
@@ -1722,9 +1833,22 @@ async function syncDriveRun(manual) {
   try {
     $('impTxt').textContent = 'กำลังขอรายชื่อไฟล์จาก Google Drive…'; $('impBar').style.width = '3%';
     const fromDay = syncFromDay(), from = LPR.iso(fromDay).replace(/-/g, '');
-    $('impTxt').textContent = 'กำลังค้นไฟล์ใน Google Drive ตั้งแต่ ' + dShort(fromDay) + ' (ครั้งแรกอาจใช้ 10–40 วินาที)…';
-    const ls = await api({ action: 'list', from }, 180000);
-    if (+ls.version < BACKEND_VERSION && manual) toast(`Apps Script ยังเป็นเวอร์ชัน ${ls.version} — Deploy Code_LPR_v${BACKEND_VERSION}.gs (New version) เพื่อใช้รายชื่อร่วมทุกเครื่องและชุดข้อมูลล่วงหน้า · ข้อมูลยังดึงได้ตามปกติ`, 'warn', 9000);
+    $('impTxt').textContent = 'กำลังค้นไฟล์ใน Google Drive ตั้งแต่ ' + dShort(fromDay) + '…';
+    // v16: Apps Script v4 รวม "รายชื่อไฟล์ + ดัชนีชุดข้อมูล + รายชื่อร่วม" ในคำขอเดียว (เดิม 3 คำขอ ~1–3 วินาที/คำขอ)
+    // กดซิงค์เอง = fresh (ไม่ใช้รายชื่อที่ Apps Script จำไว้ 3 นาที) · Apps Script เก่า → กลับไปใช้ list แบบเดิม
+    let ls = null, boot = null;
+    if (!ST.noBoot) {
+      try { boot = ls = await api({ action: 'boot', from, fresh: manual ? 1 : 0 }, 180000); }
+      catch (e) { if (/ไม่รู้จักคำสั่ง/.test(e.message)) ST.noBoot = true; else throw e; }
+    }
+    if (!ls) ls = await api({ action: 'list', from }, 180000);
+    const firstLoad = !ST.files.length; // เครื่องใหม่: โชว์แดชบอร์ดทันทีที่ได้ข้อมูลช่วงล่าสุด แล้วค่อยดึงย้อนหลังต่อ
+    let shownEarly = false;
+    const showEarly = async () => {
+      if (!firstLoad || shownEarly) return; shownEarly = true;
+      ST.files = [...have.values()]; await rebuild('แสดงข้อมูลล่าสุดก่อน'); render();
+    };
+    if (+ls.version < BACKEND_VERSION && manual) toast(`Apps Script ยังเป็นเวอร์ชัน ${ls.version} — Deploy Code_LPR_v${BACKEND_VERSION}.gs (New version) เพื่อให้เปิดแอปและซิงค์เร็วขึ้น · ข้อมูลยังดึงได้ตามปกติ`, 'warn', 9000);
     const have = new Map(ST.files.map((f) => [f.key, f]));
     // ชื่อไฟล์ซ้ำกันใน Drive (สำเนาอยู่หลายโฟลเดอร์) → ใช้ไฟล์ที่แก้ไขล่าสุดไฟล์เดียว ไม่งั้นจะสลับดึงกันไปมาทุกครั้งที่ซิงค์
     const byKey = new Map(), relink = []; let dupNames = 0;
@@ -1737,30 +1861,42 @@ async function syncDriveRun(manual) {
       // ย้ายโฟลเดอร์ใน Drive: รหัสไฟล์เปลี่ยน แต่ขนาดและเวลาแก้ไขเท่าเดิม = ไฟล์เดียวกัน → จำรหัสใหม่ ไม่ต้องดาวน์โหลดซ้ำ
       if (o.remoteId !== f.id && o.size === f.size && o.updated === f.updated) { o.remoteId = f.id; relink.push(o); return false; }
       return o.remoteId !== f.id || o.updated !== f.updated; });
+    todo.sort((x, y) => (x.name < y.name ? 1 : x.name > y.name ? -1 : 0)); // ใหม่สุดก่อน: วันล่าสุดพร้อมใช้ก่อน
+    ST.syncProg = todo.length >= 6 ? { done: 0, total: todo.length } : null;
     for (const o of relink) { try { await IDB.put('files', o); } catch (e) { break; } }
     let done = 0, added = 0; const errs = []; const canGz = typeof DecompressionStream !== 'undefined';
     // ชุดข้อมูลครึ่งเดือนที่ Apps Script สร้างไว้ทุกคืน: เครื่องใหม่ดึงทีละชุด (~30 ไฟล์) แทนทีละไฟล์ — ใช้เฉพาะไฟล์ที่รหัส+เวลาแก้ไขตรงกับรายการล่าสุดเท่านั้น
     if (canGz && todo.length >= 6 && +ls.version >= 3) {
-      let idx = null; try { idx = await api({ action: 'bundles' }, 60000); } catch (e) { console.warn('bundles', e); }
+      let idx = boot ? { parts: boot.parts || [] } : null;
+      if (!idx) { try { idx = await api({ action: 'bundles' }, 60000); } catch (e) { console.warn('bundles', e); } }
       const want = new Map(todo.map((f) => [f.name, f]));
-      const parts = idx && Array.isArray(idx.parts) ? idx.parts.filter((p) => (p.files || []).filter((x) => { const f = want.get(x.n); return f && f.id === x.i && +f.updated === +x.u; }).length >= 3) : [];
-      for (let pi = 0; pi < parts.length; pi++) {
-        const p = parts[pi];
-        $('impTxt').textContent = `ดาวน์โหลดชุดข้อมูล ${pi + 1}/${parts.length} (${p.key}, ${(p.bytes / 1e6).toFixed(1)} MB)…`; $('impBar').style.width = ((pi / parts.length) * 100).toFixed(1) + '%';
-        try {
-          const r = await api({ action: 'bundle', key: p.key }, 180000);
-          const j = JSON.parse(new TextDecoder().decode(await gunzipB64(r.data)));
-          for (const x of (j.files || [])) {
-            const f = want.get(x.name); if (!f || f.id !== x.id || +f.updated !== +x.updated || typeof x.text !== 'string') continue;
-            const rec = LPR.parseCSV(x.text, f.name);
-            Object.assign(rec, { src: 'drive', remoteId: f.id, updated: f.updated, size: f.size, importedAt: Date.now() });
-            await IDB.put('files', rec); have.set(rec.key, rec); added++; want.delete(x.name);
-          }
-        } catch (e) { console.warn('bundle', p.key, e); if (e.quota) { errs.push(e.message); break; } } // ชุดไหนพัง → ไฟล์ที่เหลือดึงทีละไฟล์ตามปกติ
-      }
+      const parts = (idx && Array.isArray(idx.parts) ? idx.parts.filter((p) => (p.files || []).filter((x) => { const f = want.get(x.n); return f && f.id === x.i && +f.updated === +x.u; }).length >= 3) : [])
+        .sort((x, y) => (x.key < y.key ? 1 : -1)); // ครึ่งเดือนล่าสุดก่อน
+      let pDone = 0; const pTotal = parts.length;
+      // ดึงพร้อมกัน 2 ชุด (ชุดละ ~2 MB) — เร็วขึ้นเกือบเท่าตัว โดยไม่ชนโควตา Apps Script
+      const pWorker = async () => {
+        while (parts.length) {
+          const p = parts.shift();
+          try {
+            const r = await api({ action: 'bundle', key: p.key }, 180000);
+            const j = JSON.parse(new TextDecoder().decode(await gunzipB64(r.data)));
+            for (const x of (j.files || [])) {
+              const f = want.get(x.name); if (!f || f.id !== x.id || +f.updated !== +x.updated || typeof x.text !== 'string') continue;
+              const rec = LPR.parseCSV(x.text, f.name);
+              Object.assign(rec, { src: 'drive', remoteId: f.id, updated: f.updated, size: f.size, importedAt: Date.now() });
+              await IDB.put('files', rec); have.set(rec.key, rec); added++; want.delete(x.name);
+              if (ST.syncProg) ST.syncProg.done++;
+            }
+          } catch (e) { console.warn('bundle', p.key, e); if (e.quota) { errs.push(e.message); parts.length = 0; } } // ชุดไหนพัง → ไฟล์ที่เหลือดึงทีละไฟล์ตามปกติ
+          pDone++; $('impBar').style.width = ((pDone / pTotal) * 100).toFixed(1) + '%';
+          $('impTxt').textContent = `ดาวน์โหลดชุดข้อมูล ${pDone}/${pTotal} (ครึ่งเดือนละชุด ใหม่สุดก่อน)…`;
+          if (pDone === 1) await showEarly();
+        }
+      };
+      if (pTotal) { $('impTxt').textContent = `ดาวน์โหลดชุดข้อมูล 0/${pTotal}…`; await Promise.all([pWorker(), pWorker()]); }
       for (let i = todo.length - 1; i >= 0; i--) if (!want.has(todo[i].name)) todo.splice(i, 1);
     }
-    // ดึงพร้อมกัน 3 ไฟล์: เร็วขึ้นแต่ไม่ชนโควตา Apps Script
+    // ดึงพร้อมกัน 4 ไฟล์ (ใหม่สุดก่อน): เร็วขึ้นแต่ยังต่ำกว่าโควตา Apps Script (30 คำขอพร้อมกัน)
     const worker = async () => {
       while (todo.length) {
         const f = todo.shift();
@@ -1771,13 +1907,15 @@ async function syncDriveRun(manual) {
           Object.assign(rec, { src: 'drive', remoteId: f.id, updated: f.updated, size: f.size, importedAt: Date.now() });
           await IDB.put('files', rec); have.set(rec.key, rec); added++;
         } catch (e) { errs.push(f.name + ': ' + e.message); if (e.quota) todo.length = 0; }
-        done++; $('impBar').style.width = ((done / total) * 100).toFixed(1) + '%';
+        done++; if (ST.syncProg) ST.syncProg.done++; $('impBar').style.width = ((done / total) * 100).toFixed(1) + '%';
+        if (done === 6) await showEarly();
         const left = Math.round(((Date.now() - t0) / done) * (total - done) / 60000);
         $('impTxt').textContent = `ดาวน์โหลด ${done}/${total} ไฟล์จาก Drive` + (total - done > 6 ? ` · เหลือประมาณ ${left < 1 ? 'ไม่ถึง 1' : left} นาที (ปิดหน้านี้ได้ ครั้งหน้าจะดึงต่อจากที่ค้าง)` : '');
       }
     };
     const total = todo.length, t0 = Date.now();
-    if (total) await Promise.all([worker(), worker(), worker()]);
+    if (total) await Promise.all([worker(), worker(), worker(), worker()]);
+    ST.syncProg = null;
     // v13: ให้ข้อมูลในแอปตรงกับ Drive — ไฟล์ในช่วงที่ซิงค์ที่ไม่มีใน Drive แล้ว (ถูกลบ/เคยนำเข้าจากเครื่อง) ลบออกจากแอป
     // กันพลาด: Drive ตอบรายชื่อว่าง หรือจะลบเกิน 30% ของไฟล์ในช่วง → ไม่ลบ แจ้งเตือนแทน (อาจเป็นสิทธิ์/โฟลเดอร์ผิดชั่วคราว)
     let removed = 0;
@@ -1796,13 +1934,13 @@ async function syncDriveRun(manual) {
     if (added || removed) { if (added) toast(`ซิงค์สำเร็จ เพิ่ม/อัปเดต ${added} ไฟล์`, 'ok'); await rebuild('ซิงค์ ' + (added + removed) + ' ไฟล์'); notifyTabs('data'); }
     else { if (relink.length) notifyTabs('data'); updateChip(); if (manual) toast('ข้อมูลเป็นปัจจุบันแล้ว', 'ok'); }
     renderStore();
-    await sharedFetch(!manual);
+    await sharedFetch(!manual, boot && boot.shared && boot.shared.ok ? boot.shared : null);
   } catch (e) {
     $('impTxt').textContent = 'ซิงค์ไม่สำเร็จ: ' + e.message; ST.syncFail = (ST.syncFail || 0) + 1;
     if (manual) toast(e.message, 'err', 7000);
     else if (ST.syncFail === 1) toast('ซิงค์อัตโนมัติไม่สำเร็จ — ใช้ข้อมูลที่มีในเครื่อง (แอปจะลองใหม่ทุก 5 นาที)', 'warn'); // แจ้งครั้งเดียว ไม่เด้งซ้ำทุกรอบ
     return;
-  } finally { if (manual) APP_BUSY = prevBusy; }
+  } finally { if (manual) APP_BUSY = prevBusy; ST.syncProg = null; }
   ST.syncFail = 0;
 }
 // สถานะซิงค์ (หน้า "ข้อมูล Drive" + ชิปบนหัวแอป)
@@ -1912,7 +2050,7 @@ function render() {
 }
 function renderInner() {
   syncToolbar();
-  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.dataset.tab === ST.tab));
+  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.dataset.tab === ST.tab)); syncNavState();
   const pt = PAGE_T[ST.tab] || ['', '']; $('pageTitle').textContent = pt[0]; $('pageSub').textContent = pt[1] + ' · ' + SET.org;
   document.querySelectorAll('main > section.page').forEach((s) => { s.hidden = s.id !== 'pg-' + ST.tab; });
   renderSrcWarn();
@@ -1955,16 +2093,26 @@ function renderSrcWarn() {
   // v14: ดึงจาก Drive อย่างเดียว → ถ้าข้อมูลล่าสุดเก่ากว่าเมื่อวาน แปลว่าไฟล์ใหม่ยังไม่ขึ้น Drive (ไม่ใช่ว่าไม่มีรถ)
   const lag = t - ST.db.maxDay;
   const stale = lag >= 2 && ST.tab === 'overview' ? `<div class="banner info"><span>🕒</span><span>ข้อมูลล่าสุดในแอปคือ <b>${esc(dLong(ST.db.maxDay))}</b> (${lag} วันก่อน) — ไฟล์ LPR วันหลังจากนั้นยังไม่อยู่ใน Google Drive หรือยังไม่ได้ซิงค์ · ${esc(lastSyncTxt().replace(/<br>/g, ' ').trim() || 'ยังไม่เคยซิงค์')} <a href="#" onclick="syncDrive(true);return false">ซิงค์ตอนนี้ ›</a></span></div>` : '';
-  el.innerHTML = stale + (wh.length && ST.tab === 'overview' ? `<div class="banner err"><span>👁️</span><span>พบทะเบียนเฝ้าระวัง <b>${wh.length}</b> คันในข้อมูลวันล่าสุด (${esc(dShort(ST.db.maxDay))}): ${wh.slice(0, 5).map((w) => '<b>' + esc(w.plate) + '</b> ' + esc(tSec(w.last - w.lastDay * 86400).slice(0, 5)) + ' น.').join(', ')} <a href="#" onclick="goTab('watch');return false">ดูรายละเอียด ›</a></span></div>` : '') + (partial ? `<div class="banner info"><span>⏳</span><span>ช่วงนี้รวม "วันนี้" ซึ่งยังเก็บข้อมูลไม่ครบวัน — ตัวเลขของวันนี้จะเพิ่มขึ้นเมื่อซิงค์ครั้งถัดไป</span></div>` : '') + (n ? `<div class="banner"><span>⚠️</span><span>ข้อมูลต้นทาง ${fmt(n)} จุด อ่านไม่ได้ (เช่น ไม่มีเวลา) — ระบบข้ามแถวเหล่านี้ <a href="#" onclick="goTab('quality');return false">ดูรายละเอียด</a></span></div>` : '');
+  const prog = ST.syncProg && ST.syncProg.total ? `<div class="banner info"><span>⏳</span><span>กำลังดึงข้อมูลย้อนหลังจาก Google Drive ${fmt(ST.syncProg.done)}/${fmt(ST.syncProg.total)} ไฟล์ — ช่วงล่าสุดใช้ได้แล้ว ส่วนตัวเลขช่วงก่อนหน้า/การเทียบงวดจะครบเมื่อดึงเสร็จ</span></div>` : '';
+  el.innerHTML = prog + stale + (wh.length && ST.tab === 'overview' ? `<div class="banner err"><span>👁️</span><span>พบทะเบียนเฝ้าระวัง <b>${wh.length}</b> คันในข้อมูลวันล่าสุด (${esc(dShort(ST.db.maxDay))}): ${wh.slice(0, 5).map((w) => '<b>' + esc(w.plate) + '</b> ' + esc(tSec(w.last - w.lastDay * 86400).slice(0, 5)) + ' น.').join(', ')} <a href="#" onclick="goTab('watch');return false">ดูรายละเอียด ›</a></span></div>` : '') + (partial ? `<div class="banner info"><span>⏳</span><span>ช่วงนี้รวม "วันนี้" ซึ่งยังเก็บข้อมูลไม่ครบวัน — ตัวเลขของวันนี้จะเพิ่มขึ้นเมื่อซิงค์ครั้งถัดไป</span></div>` : '') + (n ? `<div class="banner"><span>⚠️</span><span>ข้อมูลต้นทาง ${fmt(n)} จุด อ่านไม่ได้ (เช่น ไม่มีเวลา) — ระบบข้ามแถวเหล่านี้ <a href="#" onclick="goTab('quality');return false">ดูรายละเอียด</a></span></div>` : '');
 }
 function openNearDaily() { $('repMin').value = 'near'; $('repSort').value = 'days'; ST.rep.page = 0; goTab('repeat'); }
 window.openNearDaily = openNearDaily;
 // v11: เปลี่ยนแท็บแบบวิดีโอ — โชว์โครงร่างจาง ๆ (skeleton) ชั่วครู่ แล้วเนื้อหาลอยขึ้นทีละการ์ด + ตัวเลขวิ่ง
 // ทำไมต้องหน่วง ~0.35 วิ: ให้ผู้ใช้เห็นว่าหน้ากำลังเปลี่ยน (feedback) และกราฟวาดหลังกล่องแสดงจริง จึงวัดขนาดถูก
 let TAB_SEQ = 0;
+function openSheet() { $('moreSheet').hidden = false; syncNavState(); }
+function closeSheet() { if ($('moreSheet')) $('moreSheet').hidden = true; }
+// สถานะปุ่มเมนูล่าง: แท็บที่อยู่ในแผ่น "เพิ่มเติม" → ไฮไลต์ปุ่มเพิ่มเติมแทน · จุดแดงเมื่อพบทะเบียนเฝ้าระวัง
+function syncNavState() {
+  if (!$('bnMore')) return;
+  $('bnMore').classList.toggle('on', ['watch', 'quality', 'import', 'settings'].includes(ST.tab));
+  const wb = $('watchBadge'), n = wb && !wb.hidden ? wb.textContent : '';
+  $('moreDot').hidden = !n; const b2 = $('watchBadge2'); if (b2) { b2.hidden = !n; b2.textContent = n; }
+}
 function goTab(t) {
   ST.tab = t; unEmpty(); window.scrollTo({ top: 0, behavior: SET.fx === 'off' ? 'auto' : 'smooth' });
-  document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x.dataset.tab === t));
+  document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x.dataset.tab === t)); syncNavState();
   if (SET.fx === 'off' || document.body.classList.contains('locked')) { render(); return; }
   const seq = ++TAB_SEQ, main = $('main');
   let sk = $('skel'); if (!sk) { sk = document.createElement('div'); sk.id = 'skel'; sk.className = 'skel'; main.prepend(sk); }
@@ -2161,7 +2309,7 @@ function insights(R, P, Rc) {
 }
 
 // ===================================================================
-// รายชื่อร่วมบน Google Drive: "ไม่นับเป็นลูกค้า" + "เฝ้าระวัง" (Code_LPR_v3.gs)
+// รายชื่อร่วมบน Google Drive: "ไม่นับเป็นลูกค้า" + "เฝ้าระวัง" (Code_LPR_v4.gs)
 // แก้ในเครื่องทันที → ส่งขึ้น Drive · ส่งไม่ได้ → เก็บคิว ส่งเองรอบหน้า · Drive เป็นต้นฉบับ (ทุกเครื่องเห็นชุดเดียวกัน)
 // ===================================================================
 ST.shared = { available: false, checked: false, rev: 0, pinRequired: false, old: false };
@@ -2239,19 +2387,19 @@ async function sharedChange(kind, op, items) {
   }
 }
 // ทำทีละรอบ (กันเปิดหลายรอบพร้อมกันจากซิงค์อัตโนมัติ + กดซิงค์เอง)
-function sharedFetch(silent) {
+function sharedFetch(silent, pre) {
   if (ST.sharedRun) return ST.sharedRun;
-  ST.sharedRun = sharedFetchRun(silent).catch((e) => { console.error(e); if (!silent) toast('ซิงค์รายชื่อร่วมไม่สำเร็จ: ' + e.message, 'warn'); }).finally(() => {
+  ST.sharedRun = sharedFetchRun(silent, pre).catch((e) => { console.error(e); if (!silent) toast('ซิงค์รายชื่อร่วมไม่สำเร็จ: ' + e.message, 'warn'); }).finally(() => {
     ST.sharedRun = null;
     // มีการแก้เข้าคิวระหว่างรอบนี้ทำงาน → ส่งต่อทันทีอีกรอบ (หยุดเมื่อส่งไม่ได้ กันวนไม่รู้จบ)
     if ((SET.pendingOps || []).length && ST.shared.available && !ST.shared.blocked) setTimeout(() => sharedFetch(true), 1500);
   });
   return ST.sharedRun;
 }
-async function sharedFetchRun(silent) {
+async function sharedFetchRun(silent, pre) {
   if (!SET.gasUrl || navigator.onLine === false) return;
-  let r;
-  try { r = await api({ action: 'shared' }, 30000); }
+  let r = pre || null; // v16: ได้มาพร้อม boot แล้ว ไม่ต้องขอซ้ำ
+  try { if (!r) r = await api({ action: 'shared' }, 30000); }
   catch (e) {
     if (/ไม่รู้จักคำสั่ง/.test(e.message)) { ST.shared = { available: false, checked: true, old: true }; refreshSharedUI(); }
     else if (!silent) toast('อ่านรายชื่อร่วมจาก Drive ไม่ได้: ' + e.message, 'warn');
@@ -2268,10 +2416,10 @@ async function sharedFetchRun(silent) {
     ST.migrating = addS.length + addW.length;
   }
   // 2) ส่งคิวที่ค้าง (add/remove ส่งซ้ำได้ผลเหมือนเดิม จึงปลอดภัย)
-  let blocked = null;
+  let blocked = null, sentOps = false;
   while ((SET.pendingOps || []).length) {
     const o = SET.pendingOps[0];
-    try { await sharedCall(o.kind, o.op, o.items, silent); SET.pendingOps.shift(); saveSettings(); }
+    try { await sharedCall(o.kind, o.op, o.items, silent); SET.pendingOps.shift(); saveSettings(); sentOps = true; }
     catch (e) {
       if (isPermanentErr(e)) { SET.pendingOps.shift(); saveSettings(); toast('ข้ามรายการที่ Drive ไม่รับ: ' + e.message, 'warn', 7000); continue; }
       blocked = e; break;
@@ -2282,7 +2430,7 @@ async function sharedFetchRun(silent) {
     SET.staffMigrated = true; saveSettings();
   }
   // 3) ใช้รายชื่อล่าสุดจาก Drive เป็นหลักเสมอ + ใส่การแก้ที่ยังค้างทับ (ไม่ค้างอยู่กับรายชื่อเก่าเมื่อส่งไม่ได้)
-  let latest = r; try { latest = await api({ action: 'shared' }, 30000); } catch (e) {}
+  let latest = r; if (sentOps) { try { latest = await api({ action: 'shared' }, 30000); } catch (e) {} } // ส่งรายการไปแล้วเท่านั้นจึงขอรายชื่อล่าสุดอีกรอบ
   applyShared(latest); replayPending();
   if (blocked && !silent) toast('ยังส่งรายชื่อที่ค้างไม่ได้: ' + blocked.message, 'warn', 7000);
   ST.shared.blocked = blocked ? blocked.message : '';
@@ -2293,7 +2441,7 @@ async function sharedFetchRun(silent) {
 function refreshSharedUI() {
   const h = $('staffSyncHint'), pend = (SET.pendingOps || []).length;
   const txt = !SET.gasUrl ? 'เก็บในเครื่องนี้เท่านั้น (ยังไม่ได้เชื่อม Apps Script)'
-    : ST.shared.old ? '⚠ Apps Script ยังเป็นเวอร์ชันเก่า — รายชื่อเก็บในเครื่องนี้เท่านั้น · Deploy Code_LPR_v3.gs เพื่อใช้ร่วมทุกเครื่อง'
+    : ST.shared.old ? '⚠ Apps Script ยังเป็นเวอร์ชันเก่า — รายชื่อเก็บในเครื่องนี้เท่านั้น · Deploy Code_LPR_v4.gs เพื่อใช้ร่วมทุกเครื่อง'
     : ST.shared.available ? '☁️ ใช้ร่วมทุกเครื่องผ่าน Google Drive' + (ST.shared.updated ? ' · ปรับปรุงล่าสุด ' + absTxtMs(ST.shared.updated) : '') + (ST.shared.pinRequired ? ' · ต้องใช้ PIN แก้ไข' : '') + (pend ? ' · ⏳ รอส่ง ' + pend + ' รายการ' + (ST.shared.blocked ? ' (' + ST.shared.blocked + ')' : '') : '')
     : 'กำลังตรวจการเชื่อมต่อ Drive…' + (pend ? ' · ⏳ รอส่ง ' + pend + ' รายการ' : '');
   if (h) h.textContent = txt;
@@ -2321,7 +2469,7 @@ function watchHits() {
   return ST.watchScan.rows.filter((r) => r.lastDay === ST.db.maxDay);
 }
 function checkWatchAlerts() {
-  const hits = watchHits(); const b = $('watchBadge'); if (b) { b.hidden = !hits.length; b.textContent = hits.length; }
+  const hits = watchHits(); const b = $('watchBadge'); if (b) { b.hidden = !hits.length; b.textContent = hits.length; } syncNavState();
   if (!hits.length) return;
   let seen = []; try { seen = JSON.parse(localStorage.getItem(WATCH_SEEN) || '[]'); } catch (e) {}
   const fresh = hits.filter((h) => !seen.includes(h.plate + '@' + h.lastDay));
@@ -3034,7 +3182,14 @@ const Splash = (() => {
 // EVENTS
 // ===================================================================
 function handleEvents() {
-  ['tabs', 'sideNav'].filter((id) => $(id)).forEach((id) => $(id).addEventListener('click', (e) => { const t = e.target.closest('.tab'); if (t) goTab(t.dataset.tab); }));
+  ['tabs', 'sideNav', 'bnav', 'sheetTabs'].filter((id) => $(id)).forEach((id) => $(id).addEventListener('click', (e) => { const t = e.target.closest('.tab'); if (t) { closeSheet(); goTab(t.dataset.tab); } }));
+  // v15: แผ่นเมนู "เพิ่มเติม" บนมือถือ
+  $('bnMore').addEventListener('click', () => ($('moreSheet').hidden ? openSheet() : closeSheet()));
+  $('moreSheet').addEventListener('click', (e) => {
+    if (e.target.closest('[data-close]')) { closeSheet(); return; }
+    const a = e.target.closest('[data-act]'); if (!a) return; closeSheet();
+    if (a.dataset.act === 'sync') syncDrive(true); else if (a.dataset.act === 'line') openLine(); else if (a.dataset.act === 'report') openReport();
+  });
   $('qsForm').addEventListener('submit', (e) => { e.preventDefault(); const v = $('qsInput').value.trim(); if (!v) return; $('qPlate').value = v; ST.searchScope = 'all'; document.querySelectorAll('#segSearchScope button').forEach((x) => x.classList.toggle('on', x.dataset.scope === 'all')); goTab('search'); doSearch(); });
   // กลับมาออนไลน์ → ซิงค์ข้อมูลที่ค้าง
   window.addEventListener('online', () => { renderSyncStatus(); autoSync(60000); });
@@ -3158,6 +3313,7 @@ function handleEvents() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !$('rptModal').hidden) closeReport();
     if (e.key === 'Escape' && !$('lineModal').hidden) closeLine();
+    if (e.key === 'Escape' && !$('moreSheet').hidden) closeSheet();
     // กด "/" เพื่อค้นหาทะเบียนเร็ว (ยกเว้นกำลังพิมพ์ในช่องอื่น)
     if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) { e.preventDefault(); $('qsInput').focus(); }
   });
@@ -3174,7 +3330,7 @@ async function init() {
     try { await IDB.del('kv', 'dir'); } catch (e) {} // v13: เลิกเชื่อมโฟลเดอร์ในเครื่อง (ดึงจาก Drive อย่างเดียว)
   } catch (e) { toast('เปิดที่เก็บข้อมูลในเครื่องไม่ได้ (โหมดส่วนตัว?) — ซิงค์ได้แต่ข้อมูลจะไม่ถูกจำไว้', 'warn', 7000); }
   $('btnSync').hidden = false;
-  if (!ST.files.length) ST.tab = 'import';
+  // v16: เครื่องใหม่เปิดที่หน้าภาพรวม (แสดง "กำลังดึงข้อมูล…" แล้วขึ้นแดชบอร์ดทันทีที่ได้ข้อมูลช่วงล่าสุด)
   await rebuild('เปิดแอป');
   refreshSharedUI();
   renderSyncStatus();
