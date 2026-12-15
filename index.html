@@ -3,7 +3,7 @@
 <head>
 <!--
   LPR Repeat Analytics — ระบบตรวจหาทะเบียนรถยนต์เข้าใช้บริการซ้ำ (ศูนย์การค้าซีคอนบางแค)
-  ไฟล์: LPR_Repeat_Analytics_v16.html  ·  คู่กับ Code_LPR_v4.gs (BACKEND_VERSION = 4)
+  ไฟล์: LPR_Repeat_Analytics_v17.html  ·  คู่กับ Code_LPR_v4.gs (BACKEND_VERSION = 4)
   ─────────────────────────────────────────────────────────────────────────────
   สรุป PROJECT (ย่อ — ฉบับเต็มอยู่ใน PROJECT.md)
   • ข้อมูลต้นทาง: โฟลเดอร์ D:\งานข้อมูล LPR\LPR ปี.xx\xx.เดือน ...\YYYYMMDD_enter.csv / YYYYMMDD_exit.csv
@@ -16,6 +16,10 @@
   • ตัวเลขอ้างอิง (ตรวจด้วย Python แล้ว): 1–11 ต.ค. 69 รถเข้า 92,444 ครั้ง · 68,303 คัน · กลับมาซ้ำ (≥ 2 วัน) 11,877 คัน
   ─────────────────────────────────────────────────────────────────────────────
   ประวัติเวอร์ชัน
+  v17 (15 ธ.ค. 2569) — ตรวจทานกับข้อมูลจริง 3 เดือน (ส.ค.–ต.ค. 69, 142 ไฟล์ ~1.2 ล้านแถว) เทียบ Python 1,131 ค่า 0 ต่าง
+       · พบไฟล์ผิดวันจริง (20260807_enter.csv = ข้อมูล 6 ส.ค.) → ตรวจจับเอง: ซ้ำ = ไม่นับ / ไม่ซ้ำ = ใช้แทนวันนั้น + แจ้งเตือนทุกหน้า/รายงาน
+       · รายงาน: สถานะ "ฉบับสมบูรณ์/ฉบับเบื้องต้น" + เหตุผล · จัดพอดีหน้า A4 อัตโนมัติ (เดิมหน้า 3 ล้นเมื่อมีปัญหาข้อมูลหลายข้อ)
+       · ซิงค์ทีละแท็บ (Web Locks) · กันนาฬิกาเครื่องถูกย้อน · ขอเก็บข้อมูลแบบถาวร + แสดงพื้นที่ที่ใช้ · จำ Apps Script เก่า 1 วัน
   v16 (21 พ.ย. 2569) — ดึงข้อมูลเร็วขึ้น: Code v4 action=boot (รายชื่อไฟล์+ชุดข้อมูล+รายชื่อร่วม คำขอเดียว) · ไม่ไล่โฟลเดอร์ปีเก่า · จำโครงโฟลเดอร์/รายชื่อไฟล์
        · เครื่องใหม่: ดึงใหม่สุดก่อน + โชว์แดชบอร์ดทันทีที่ได้ครึ่งเดือนล่าสุด แล้วดึงย้อนหลังต่อ (มีแถบบอกความคืบหน้า) · ชุดข้อมูลพร้อมกัน 2 / ไฟล์พร้อมกัน 4
   v15 (21 พ.ย. 2569) — มือถือ: หัวแอปแถวเดียว (ปุ่มไอคอน) · แถบเมนูล่าง 5 ปุ่ม (ภาพรวม/ค้นหา/เข้าซ้ำ/เวลาจอด/เพิ่มเติม) · แผ่นเมนูเพิ่มเติม (เฝ้าระวัง/คุณภาพ/ข้อมูล Drive/ตั้งค่า + ซิงค์/การ์ด LINE/รายงาน)
@@ -855,7 +859,7 @@ body.fx-full .topbar{animation:frameFlow 16s ease-in-out infinite}
           <div class="sync-ic" id="syncIc">☁️</div>
           <div style="min-width:0;flex:1">
             <div class="ff-head" style="font-weight:700;font-size:17px" id="syncHead">กำลังตรวจสถานะ…</div>
-            <div class="hint" id="syncSub"></div>
+            <div class="hint" id="syncSub"></div><div class="hint" id="syncStore"></div>
           </div>
           <button class="btn pri" id="btnGasSync">ซิงค์ตอนนี้</button>
         </div>
@@ -1153,7 +1157,7 @@ const LPR = (() => {
     const memoByPlate = new Map();
     const dayInfo = new Map(); // dayNum → {enter:{raw,files}, exit:{raw,files}}
     const di = (d) => { let o = dayInfo.get(d); if (!o) { o = { enterRaw: 0, exitRaw: 0, enterFile: false, exitFile: false, invalid: 0 }; dayInfo.set(d, o); } return o; };
-    const issues = [];
+    const issues = [], wrongDay = [];
 
     function makeSide(dir) {
       const fl = list.filter((f) => f.dir === dir);
@@ -1161,8 +1165,25 @@ const LPR = (() => {
       const S = { n, day: new Int32Array(n), sec: new Int32Array(n), abs: new Float64Array(n), plate: new Int32Array(n), prov: new Uint16Array(n), gate: new Uint16Array(n), grp: new Uint16Array(n) };
       let p = 0;
       for (const f of fl) {
+        // v17: ไฟล์ "ผิดวัน" — ชื่อไฟล์วันหนึ่งแต่ข้อมูลเกินครึ่งเป็นของอีกวัน (พบจริง: 20260807_enter.csv = ข้อมูลวันที่ 6 ส.ค. ทั้งไฟล์)
+        //   ถ้าวันนั้นมีไฟล์ของตัวเองอยู่แล้ว = ส่งออกซ้ำ → ไม่นับไฟล์นี้เลย (กันรายการดิบ/อ่านซ้ำของวันนั้นเพิ่มเป็นสองเท่า)
+        //   ถ้าวันนั้นไม่มีไฟล์ของตัวเอง → ใช้ข้อมูลแทนวันนั้นตามวันเวลาในแถว แต่แจ้งเตือนว่าชื่อไฟล์ผิด
+        //   ไม่ว่ากรณีใด วันตามชื่อไฟล์ถือว่า "ไม่มีไฟล์" (ไม่ตั้งค่ามีไฟล์ให้) — ไม่ให้นับว่าข้อมูลวันนั้นครบ
+        if (f.n >= 50) {
+          let same = 0; const oc = new Map();
+          for (let i = 0; i < f.n; i++) { const d = f.day[i]; if (d === f.fileDay) same++; else oc.set(d, (oc.get(d) || 0) + 1); }
+          if (same < f.n * 0.5) {
+            let od = null, oN = 0; oc.forEach((c, d) => { if (c > oN) { oN = c; od = d; } });
+            const own = fl.some((g) => g !== f && g.fileDay === od);
+            wrongDay.push({ file: f.name, dir, fileDay: f.fileDay, dataDay: od, rows: f.n, sameRows: same, duplicate: own });
+            if (own) continue;
+          }
+        }
         const pm = f.provs.map((v) => ix(provs, provIx, v)), gm = f.gates.map((v) => ix(gates, gateIx, v)), rm = f.grps.map((v) => ix(grps, grpIx, v));
-        const o = di(f.fileDay); if (dir === 'enter') o.enterFile = true; else o.exitFile = true;
+        const o = di(f.fileDay); const wd = wrongDay.length && wrongDay[wrongDay.length - 1].file === f.name;
+        // ไฟล์ผิดวันที่ใช้แทน → ถือว่าเป็นไฟล์ของวันตามข้อมูลจริง
+        const fo = wd ? di(wrongDay[wrongDay.length - 1].dataDay) : o;
+        if (dir === 'enter') fo.enterFile = true; else fo.exitFile = true;
         if (f.issues && (f.issues.bad || f.issues.otherDay)) issues.push({ file: f.name, bad: f.issues.bad, otherDay: f.issues.otherDay, samples: f.issues.badSamples || [] });
         if (f.n === 0) issues.push({ file: f.name, bad: 0, otherDay: 0, empty: true, samples: ['ไฟล์ว่าง — ไม่มีรายการที่อ่านได้ (วันนี้จะถูกนับเป็น "ไม่มีข้อมูล")'] });
         let far = 0;
@@ -1260,7 +1281,7 @@ const LPR = (() => {
     const med = raws.length >= 7 ? raws[(raws.length - 1) >> 1] : 0;
     for (const d of days) { const o = dayInfo.get(d); const low = med > 0 && o.enterRaw < 0.4 * med, early = o.lastSec !== undefined && o.lastSec < 16 * 3600; o.suspect = low || early ? { low, early, lastSec: o.lastSec, median: med } : null; }
     return { opts, files: list.map((f) => ({ name: f.name, key: f.key, day: f.fileDay, dir: f.dir, n: f.n })), plates, valid, provs, gates, grps,
-      keyPlate, keyProv, nKeys, E, X, dayStart, dayInfo, days, memoByPlate, issues, stray,
+      keyPlate, keyProv, nKeys, E, X, dayStart, dayInfo, days, memoByPlate, issues, stray, wrongDay,
       minDay: days.length ? days[0] : null, maxDay: days.length ? days[days.length - 1] : null };
   }
 
@@ -1512,7 +1533,7 @@ if (typeof module !== 'undefined') module.exports = LPR;
 /* ===================================================================
  * APP — UI / นำเข้าข้อมูล / รายงาน / หน้าโลโก้
  * =================================================================== */
-const APP_VERSION = 16;
+const APP_VERSION = 17;
 const BACKEND_VERSION = 4;          // ต้องตรงกับ VERSION ใน Code_LPR_v4.gs
 let APP_BUSY = false;
 // URL ของ Apps Script (Code_LPR_v2.gs ที่ Deploy แล้ว) — ฝังไว้ให้ทุกเครื่องเปิดแล้วซิงค์ได้ทันที ไม่ต้องวาง URL เอง
@@ -1822,7 +1843,12 @@ function syncFromDay() {
 }
 function syncDrive(manual) {
   // สถานะ/หน้าว่างอัปเดตหลังปล่อยคิวงานแล้ว (ระหว่างทำงาน OP_NAME ยังเป็นชื่องานนี้)
-  return exclusive('ซิงค์ Google Drive', () => { renderSyncStatus(); if (!ST.db) render(); return syncDriveRun(manual); }).finally(() => { renderSyncStatus(); if (!ST.db) render(); });
+  // v17: เปิดแอปหลายแท็บ/หลายหน้าต่างพร้อมกัน → ให้ซิงค์ทีละแท็บ (Web Locks) ไม่ดาวน์โหลดซ้ำซ้อนและไม่เขียนทับกัน
+  //   ซิงค์อัตโนมัติ: ถ้าแท็บอื่นกำลังซิงค์อยู่ ข้ามไปเลย (แท็บนั้นแจ้งให้แท็บนี้โหลดข้อมูลใหม่เมื่อเสร็จ) · กดซิงค์เอง: รอคิว
+  const run = () => (navigator.locks && navigator.locks.request
+    ? navigator.locks.request('lpr_sync', manual ? {} : { ifAvailable: true }, (lock) => (lock ? syncDriveRun(manual) : null))
+    : syncDriveRun(manual));
+  return exclusive('ซิงค์ Google Drive', () => { renderSyncStatus(); if (!ST.db) render(); return run(); }).finally(() => { renderSyncStatus(); if (!ST.db) render(); });
 }
 window.syncDrive = syncDrive;
 async function syncDriveRun(manual) {
@@ -1837,9 +1863,12 @@ async function syncDriveRun(manual) {
     // v16: Apps Script v4 รวม "รายชื่อไฟล์ + ดัชนีชุดข้อมูล + รายชื่อร่วม" ในคำขอเดียว (เดิม 3 คำขอ ~1–3 วินาที/คำขอ)
     // กดซิงค์เอง = fresh (ไม่ใช้รายชื่อที่ Apps Script จำไว้ 3 นาที) · Apps Script เก่า → กลับไปใช้ list แบบเดิม
     let ls = null, boot = null;
+    // Apps Script เก่า (ไม่มี boot) → จำไว้ 1 วัน ไม่ต้องลองแล้วล้มทุกครั้งที่เปิดแอป
+    if (manual) ST.noBoot = false; // กดซิงค์เอง = ลอง boot ใหม่ (เผื่อเพิ่ง Deploy Apps Script เวอร์ชันใหม่)
+    if (!ST.noBoot) { try { const nb = (localStorage.getItem('lpr_noboot') || '').split('|'); if (nb[0] === SET.gasUrl && Date.now() - +nb[1] < 864e5 && !manual) ST.noBoot = true; } catch (e) {} }
     if (!ST.noBoot) {
-      try { boot = ls = await api({ action: 'boot', from, fresh: manual ? 1 : 0 }, 180000); }
-      catch (e) { if (/ไม่รู้จักคำสั่ง/.test(e.message)) ST.noBoot = true; else throw e; }
+      try { boot = ls = await api({ action: 'boot', from, fresh: manual ? 1 : 0 }, 180000); try { localStorage.removeItem('lpr_noboot'); } catch (x) {} }
+      catch (e) { if (/ไม่รู้จักคำสั่ง/.test(e.message)) { ST.noBoot = true; try { localStorage.setItem('lpr_noboot', SET.gasUrl + '|' + Date.now()); } catch (x) {} } else throw e; }
     }
     if (!ls) ls = await api({ action: 'list', from }, 180000);
     const firstLoad = !ST.files.length; // เครื่องใหม่: โชว์แดชบอร์ดทันทีที่ได้ข้อมูลช่วงล่าสุด แล้วค่อยดึงย้อนหลังต่อ
@@ -1945,13 +1974,26 @@ async function syncDriveRun(manual) {
 }
 // สถานะซิงค์ (หน้า "ข้อมูล Drive" + ชิปบนหัวแอป)
 const SYNC_EVERY = 15 * 60000, SYNC_STALE = 10 * 60000;
-function lastSyncAt() { try { return +localStorage.getItem('lpr_lastsync') || 0; } catch (e) { return 0; } }
+function lastSyncAt() {
+  // เวลาเครื่องถูกปรับย้อนหลัง → เวลาซิงค์ล่าสุดอยู่ "ในอนาคต" → ถือว่ายังไม่เคยซิงค์ (ไม่งั้นซิงค์อัตโนมัติจะหยุดจนกว่าเวลาจะตามทัน)
+  let t = 0; try { t = +localStorage.getItem('lpr_lastsync') || 0; } catch (e) {}
+  return t > Date.now() + 60000 ? 0 : t;
+}
 function renderSyncStatus() {
   if (!$('syncHead')) return;
   const t = lastSyncAt(), busyNow = OP_NAME === 'ซิงค์ Google Drive', off = navigator.onLine === false;
   const ago = t ? Math.max(0, Math.round((Date.now() - t) / 60000)) : null;
   $('syncIc').textContent = busyNow ? '🔄' : off ? '📴' : !t ? '☁️' : ago > 60 ? '⚠️' : '✅';
   $('syncIc').classList.toggle('spin-slow', busyNow);
+  if (navigator.storage && navigator.storage.estimate && !ST.estPending) {
+    ST.estPending = true;
+    navigator.storage.estimate().then((e) => {
+      ST.estPending = false; if (!e || !e.quota || !$('syncStore')) return;
+      const r = e.usage / e.quota;
+      $('syncStore').innerHTML = `พื้นที่ในเครื่องที่แอปใช้ ${(e.usage / 1048576).toFixed(0)} MB จาก ${(e.quota / 1073741824).toFixed(1)} GB` + (ST.persisted ? ' · เก็บแบบถาวร' : '') +
+        (r > 0.85 ? ' · <b style="color:var(--ro)">ใกล้เต็ม — ลดช่วงข้อมูลที่ดึงหรือลบเดือนเก่าในตารางด้านล่าง</b>' : '');
+    }).catch(() => { ST.estPending = false; });
+  }
   $('btnGasSync').disabled = busyNow; $('btnGasSync').textContent = busyNow ? 'กำลังซิงค์…' : 'ซิงค์ตอนนี้';
   $('syncHead').textContent = busyNow ? 'กำลังซิงค์จาก Google Drive…' : off ? 'ออฟไลน์ — ใช้ข้อมูลที่ซิงค์ไว้ล่าสุด' : !t ? 'ยังไม่เคยซิงค์' : 'ซิงค์ล่าสุด ' + (ago < 1 ? 'เมื่อสักครู่' : ago < 60 ? ago + ' นาทีที่แล้ว' : absTxtMs(t) + ' น.');
   $('syncSub').innerHTML = (ST.db ? `ข้อมูล ${esc(dShort(ST.db.minDay))} – ${esc(dShort(ST.db.maxDay))} · ${fmt(ST.db.days.length)} วัน · ${fmt(ST.files.length)} ไฟล์` : 'ยังไม่มีข้อมูลในแอป') +
@@ -1961,7 +2003,7 @@ function renderSyncStatus() {
 function autoSync(minGap) {
   if (!SET.gasUrl || document.hidden || APP_BUSY || OP_NAME || navigator.onLine === false || document.body.classList.contains('locked') && ST.files.length) { renderSyncStatus(); return; }
   if (Date.now() - lastSyncAt() < minGap) { renderSyncStatus(); return; }
-  if (ST.syncFail && Date.now() - ST.syncTry < 5 * 60000) { renderSyncStatus(); return; } // เพิ่งลองแล้วไม่สำเร็จ → เว้น 5 นาที
+  if (ST.syncFail && Date.now() - ST.syncTry < 5 * 60000 && Date.now() >= ST.syncTry) { renderSyncStatus(); return; } // เพิ่งลองแล้วไม่สำเร็จ → เว้น 5 นาที
   syncDrive(false);
 }
 
@@ -2084,6 +2126,12 @@ function renderEmpty() {
   if (!box.parentNode) sec.prepend(box);
 }
 function unEmpty() { document.querySelectorAll('section.page > .empty').forEach((e) => { const s = e.parentNode; e.remove(); [...s.children].forEach((c) => { if (!c.dataset.keepHidden) c.hidden = false; }); }); }
+// v17: ไฟล์ผิดวัน (ชื่อไฟล์วันหนึ่ง ข้อมูลเป็นอีกวัน) ที่เกี่ยวกับช่วง [a,b]
+function wrongDayIn(a, b) { return ST.db && ST.db.wrongDay ? ST.db.wrongDay.filter((w) => (w.fileDay >= a && w.fileDay <= b) || (w.dataDay >= a && w.dataDay <= b)) : []; }
+function wrongTxt(w) {
+  return `ไฟล์ <b>${esc(w.file)}</b> (${w.dir === 'enter' ? 'ขาเข้า' : 'ขาออก'}) ชื่อเป็นวันที่ ${esc(dShort(w.fileDay))} แต่ข้อมูลเป็นของวันที่ ${esc(dShort(w.dataDay))} ` +
+    (w.duplicate ? '— ซ้ำกับไฟล์ของวันนั้น จึง<b>ไม่นับซ้ำ</b>' : '— ใช้เป็นข้อมูลของวันที่ ' + esc(dShort(w.dataDay))) + ` · วันที่ ${esc(dShort(w.fileDay))} จึงไม่มีข้อมูล${w.dir === 'enter' ? 'ขาเข้า' : 'ขาออก'} — ขอไฟล์ใหม่จากระบบ LPR แล้ววางทับใน Google Drive`;
+}
 function renderSrcWarn() {
   const el = $('srcWarn'); if (!ST.db || ['import', 'settings', 'watch'].includes(ST.tab)) { el.innerHTML = ''; return; }
   const wh = watchHits();
@@ -2094,7 +2142,9 @@ function renderSrcWarn() {
   const lag = t - ST.db.maxDay;
   const stale = lag >= 2 && ST.tab === 'overview' ? `<div class="banner info"><span>🕒</span><span>ข้อมูลล่าสุดในแอปคือ <b>${esc(dLong(ST.db.maxDay))}</b> (${lag} วันก่อน) — ไฟล์ LPR วันหลังจากนั้นยังไม่อยู่ใน Google Drive หรือยังไม่ได้ซิงค์ · ${esc(lastSyncTxt().replace(/<br>/g, ' ').trim() || 'ยังไม่เคยซิงค์')} <a href="#" onclick="syncDrive(true);return false">ซิงค์ตอนนี้ ›</a></span></div>` : '';
   const prog = ST.syncProg && ST.syncProg.total ? `<div class="banner info"><span>⏳</span><span>กำลังดึงข้อมูลย้อนหลังจาก Google Drive ${fmt(ST.syncProg.done)}/${fmt(ST.syncProg.total)} ไฟล์ — ช่วงล่าสุดใช้ได้แล้ว ส่วนตัวเลขช่วงก่อนหน้า/การเทียบงวดจะครบเมื่อดึงเสร็จ</span></div>` : '';
-  el.innerHTML = prog + stale + (wh.length && ST.tab === 'overview' ? `<div class="banner err"><span>👁️</span><span>พบทะเบียนเฝ้าระวัง <b>${wh.length}</b> คันในข้อมูลวันล่าสุด (${esc(dShort(ST.db.maxDay))}): ${wh.slice(0, 5).map((w) => '<b>' + esc(w.plate) + '</b> ' + esc(tSec(w.last - w.lastDay * 86400).slice(0, 5)) + ' น.').join(', ')} <a href="#" onclick="goTab('watch');return false">ดูรายละเอียด ›</a></span></div>` : '') + (partial ? `<div class="banner info"><span>⏳</span><span>ช่วงนี้รวม "วันนี้" ซึ่งยังเก็บข้อมูลไม่ครบวัน — ตัวเลขของวันนี้จะเพิ่มขึ้นเมื่อซิงค์ครั้งถัดไป</span></div>` : '') + (n ? `<div class="banner"><span>⚠️</span><span>ข้อมูลต้นทาง ${fmt(n)} จุด อ่านไม่ได้ (เช่น ไม่มีเวลา) — ระบบข้ามแถวเหล่านี้ <a href="#" onclick="goTab('quality');return false">ดูรายละเอียด</a></span></div>` : '');
+  const rgw = curRange(); const wdl = rgw ? wrongDayIn(rgw[0], rgw[1]) : [];
+  const wdb = wdl.length && ['overview', 'repeat', 'dwell', 'quality'].includes(ST.tab) ? wdl.map((w) => `<div class="banner err"><span>📛</span><span>${wrongTxt(w)}</span></div>`).join('') : '';
+  el.innerHTML = prog + wdb + stale + (wh.length && ST.tab === 'overview' ? `<div class="banner err"><span>👁️</span><span>พบทะเบียนเฝ้าระวัง <b>${wh.length}</b> คันในข้อมูลวันล่าสุด (${esc(dShort(ST.db.maxDay))}): ${wh.slice(0, 5).map((w) => '<b>' + esc(w.plate) + '</b> ' + esc(tSec(w.last - w.lastDay * 86400).slice(0, 5)) + ' น.').join(', ')} <a href="#" onclick="goTab('watch');return false">ดูรายละเอียด ›</a></span></div>` : '') + (partial ? `<div class="banner info"><span>⏳</span><span>ช่วงนี้รวม "วันนี้" ซึ่งยังเก็บข้อมูลไม่ครบวัน — ตัวเลขของวันนี้จะเพิ่มขึ้นเมื่อซิงค์ครั้งถัดไป</span></div>` : '') + (n ? `<div class="banner"><span>⚠️</span><span>ข้อมูลต้นทาง ${fmt(n)} จุด อ่านไม่ได้ (เช่น ไม่มีเวลา) — ระบบข้ามแถวเหล่านี้ <a href="#" onclick="goTab('quality');return false">ดูรายละเอียด</a></span></div>` : '');
 }
 function openNearDaily() { $('repMin').value = 'near'; $('repSort').value = 'days'; ST.rep.page = 0; goTab('repeat'); }
 window.openNearDaily = openNearDaily;
@@ -2791,7 +2841,7 @@ function renderQuality(R, a, b) {
     if (!inf) { if (d >= db.minDay && d <= db.maxDay) rows.push(`<tr><td class="num">${dNum(d)}</td><td>${TH_D[LPR.ymd(d).w]}</td><td colspan="6"><span class="tag ro">ไม่มีไฟล์</span></td></tr>`); continue; }
     const isD = LPR.isDataDay(inf);
     if (isD) { dupE += inf.dupEnter || 0; inv += inf.invalid; rawE += inf.enterRaw; } dupX += inf.dupExit || 0; rawX += inf.exitRaw;
-    rows.push(`<tr><td class="num">${dNum(d)}</td><td>${TH_D[LPR.ymd(d).w]}</td><td>${inf.enterFile ? '<span class="tag em">มี</span>' : '<span class="tag ro">ไม่มี</span>'} ${inf.exitFile ? '<span class="tag em">มี</span>' : '<span class="tag ro">ไม่มี</span>'}${inf.suspect ? ` <span class="tag am" title="${esc(suspectTxt(d))}">⚠ อาจไม่ครบวัน</span>` : ''}${!isD && inf.enterRaw ? ' <span class="tag mute">แถวติดมากับไฟล์วันอื่น — ไม่นับ</span>' : ''}${inf.enterFile && !inf.enterRaw ? ' <span class="tag ro">ไฟล์ว่าง</span>' : ''}</td><td class="r num">${fmt(inf.enterRaw)}</td><td class="r num">${fmt(inf.exitRaw)}</td><td class="r num">${fmt(inf.dupEnter || 0)} / ${fmt(inf.dupExit || 0)}</td><td class="r num">${fmt(inf.invalid)}</td><td class="r num">${inf.enterRaw ? pctS(inf.invalid / inf.enterRaw) : '-'}</td></tr>`);
+    rows.push(`<tr><td class="num">${dNum(d)}</td><td>${TH_D[LPR.ymd(d).w]}</td><td>${inf.enterFile ? '<span class="tag em">มี</span>' : (db.wrongDay || []).some((w) => w.fileDay === d && w.dir === 'enter') ? '<span class="tag ro">ผิดวัน</span>' : '<span class="tag ro">ไม่มี</span>'} ${inf.exitFile ? '<span class="tag em">มี</span>' : '<span class="tag ro">ไม่มี</span>'}${inf.suspect ? ` <span class="tag am" title="${esc(suspectTxt(d))}">⚠ อาจไม่ครบวัน</span>` : ''}${!isD && inf.enterRaw ? ' <span class="tag mute">แถวติดมากับไฟล์วันอื่น — ไม่นับ</span>' : ''}${inf.enterFile && !inf.enterRaw ? ' <span class="tag ro">ไฟล์ว่าง</span>' : ''}</td><td class="r num">${fmt(inf.enterRaw)}</td><td class="r num">${fmt(inf.exitRaw)}</td><td class="r num">${fmt(inf.dupEnter || 0)} / ${fmt(inf.dupExit || 0)}</td><td class="r num">${fmt(inf.invalid)}</td><td class="r num">${inf.enterRaw ? pctS(inf.invalid / inf.enterRaw) : '-'}</td></tr>`);
   }
   $('qKpis').innerHTML = [
     kpiCard('#10b981', IC.id, 'วันที่มีข้อมูล', R.nDataDays + '/' + R.elapsedDays, 'วัน', R.missingDays.length ? '⚠ ไม่มีไฟล์ ' + R.missingDays.length + ' วัน' : 'ครบทุกวัน'),
@@ -2893,6 +2943,8 @@ function chartImg(cfg, w, h) {
 // ----- ข้อเสนอแนะ: ทุกข้ออ้างอิงตัวเลขที่คำนวณได้ และใช้ถ้อยคำ "ควรตรวจสอบ" ไม่ฟันธงสาเหตุ -----
 function recommendations(R, P, Rc) {
   const out = []; const eq = P && P.nDataDays > 0 && P.nDataDays === Rc.nDataDays;
+  const wdr = wrongDayIn(R.a, R.b);
+  if (wdr.length) out.push({ pri: 'สูง', topic: 'ไฟล์ผิดวัน', text: `ขอไฟล์ LPR ใหม่จากระบบต้นทาง: ${wdr.slice(0, 3).map((w) => w.file + ' (เป็นข้อมูลวันที่ ' + dShortNoY(w.dataDay) + ')').join(', ')}${wdr.length > 3 ? ' …' : ''} แล้ววางทับใน Google Drive`, ref: wdr.map((w) => (w.duplicate ? 'ซ้ำ ไม่นับ ' : 'ใช้แทน ') + fmt(w.rows) + ' แถว').join(' · ').slice(0, 60) });
   if (R.missingDays.length || R.missingExit.length) {
     const ds = R.missingDays.concat(R.missingExit).sort((x, y) => x - y);
     out.push({ pri: 'สูง', topic: 'ความครบถ้วนของข้อมูล', text: `ติดตามไฟล์ LPR ที่ขาด ${ds.length} วัน (${ds.slice(0, 4).map(dShortNoY).join(', ')}${ds.length > 4 ? ' …' : ''}) แล้ววางไฟล์ในโฟลเดอร์ Google Drive (แอปซิงค์ให้อัตโนมัติ) เพื่อให้ยอดรวมครบถ้วน`, ref: `ไม่มีไฟล์ขาเข้า ${R.missingDays.length} วัน · ขาออก ${R.missingExit.length} วัน` });
@@ -2929,7 +2981,8 @@ function execSummary(R, P, Rc, ptxt) {
   if (R.missingDays.length) t += ` ทั้งนี้ ช่วงรายงานยังขาดไฟล์ข้อมูล ${R.missingDays.length} วัน`;
   return t + '';
 }
-function buildReport(withAppendix) {
+function buildReport(withAppendix, fit) {
+  fit = fit || { recs: 7, ins: 6 };
   const [a, b] = curRange(); const R = getAnalysis(a, b, true); const C = compareFor(a, b); const P = getAnalysis(C.a, C.b, false); const Rc = C.curB < b ? getAnalysis(a, C.curB, false) : R;
   const type = ST.period.type; const now = nowBKK();
   const docNo = 'RPT-LPR-' + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + '-' + pad(now.getHours()) + pad(now.getMinutes());
@@ -2943,7 +2996,15 @@ function buildReport(withAppendix) {
   const dataPg = type !== 'day' && R.nDataDays > 1 ? 1 : 0; // หน้า 4: ตารางข้อมูลรายวัน/รายเดือน (รายงานรายวันไม่มี)
   const N = 3 + dataPg + apPages;
   const hasP = P.nDataDays > 0, eq = hasP && P.nDataDays === Rc.nDataDays;
-  const head = (sub) => `<div class="rh"><img src="${logo}" alt=""><div><div class="tt">รายงานสรุปการตรวจรถยนต์เข้าใช้บริการซ้ำ (LPR) ${titleType}</div><div class="st">${esc(SET.org)} · ${esc(sub)}</div></div><div class="meta">เลขที่ ${docNo}<br>จัดทำ ${made}<br>ข้อมูล ณ วันที่ ${dShort(ST.db.maxDay)}</div></div>`;
+  // v17: สถานะรายงาน (มาตรฐานรายงานทางการ) — "ฉบับสมบูรณ์" เมื่อข้อมูลครบทุกวันของช่วง · ไม่ครบ = "ฉบับเบื้องต้น" พร้อมเหตุผล
+  const why = [];
+  if (R.futureDays) why.push('งวดยังไม่จบ');
+  if (R.missingDays.length) why.push('ขาดไฟล์ ' + R.missingDays.length + ' วัน');
+  if (R.suspectDays.length) why.push('ข้อมูลอาจไม่ครบ ' + R.suspectDays.length + ' วัน');
+  if (wrongDayIn(a, b).length) why.push('ไฟล์ผิดวัน ' + wrongDayIn(a, b).length + ' ไฟล์');
+  if (ST.syncProg) why.push('กำลังดึงข้อมูล');
+  const status = why.length ? `<span style="background:#fff4e0;color:#b45309;border-radius:5px;padding:0 6px 1px;font-weight:700">ฉบับเบื้องต้น</span> ${esc(why.join(' · '))}` : '<span style="background:#e2f8ef;color:#047857;border-radius:5px;padding:0 6px 1px;font-weight:700">ฉบับสมบูรณ์</span> ข้อมูลครบทุกวัน';
+  const head = (sub) => `<div class="rh"><img src="${logo}" alt=""><div><div class="tt">รายงานสรุปการตรวจรถยนต์เข้าใช้บริการซ้ำ (LPR) ${titleType}</div><div class="st">${esc(SET.org)} · ${esc(sub)}</div></div><div class="meta">เลขที่ ${docNo} · จัดทำ ${made}<br>ข้อมูล ณ วันที่ ${dShort(ST.db.maxDay)}<br>${status}</div></div>`;
   // ท้ายกระดาษทุกหน้า: ที่มาข้อมูล (Google Drive + เวลาซิงค์ล่าสุด) เพื่อให้ผู้อ่านรู้ว่าตัวเลขมาจากข้อมูลชุดไหน
   const srcTxt = 'ที่มาข้อมูล: Google Drive' + (lastSyncAt() ? ' (ซิงค์ ' + absTxtMs(lastSyncAt()) + ' น.)' : '') + ' · รายชื่อไม่นับ ' + fmt((SET.staffPlates || []).length) + ' ทะเบียน';
   const foot = (i) => `<div class="rf"><span>LPR Repeat Analytics v${APP_VERSION} · ${esc(SET.org)} · ${esc(srcTxt)}</span><span>${i === N ? 'สิ้นสุดรายงาน · ' : ''}หน้า ${i}/${N}</span></div>`;
@@ -3013,8 +3074,8 @@ function buildReport(withAppendix) {
     </div>${foot(2)}</div>`);
 
   // ---------------- หน้า 3: ข้อสังเกต · ข้อเสนอแนะ · วิธีคำนวณ ----------------
-  const insHtml = insights(R, P, Rc).slice(0, 6).map((i) => `<div class="bul"><span>${i.t.replace(/<a [^>]*>[^<]*<\/a>/g, '').replace(/<span class="(up|down|flat)">/g, (m, c) => `<span style="color:${c === 'up' ? '#047857' : c === 'down' ? '#be123c' : '#6b7a70'};font-weight:700">`)}</span></div>`).join('');
-  const recs = recommendations(R, P, Rc);
+  const insHtml = insights(R, P, Rc).slice(0, fit.ins).map((i) => `<div class="bul"><span>${i.t.replace(/<a [^>]*>[^<]*<\/a>/g, '').replace(/<span class="(up|down|flat)">/g, (m, c) => `<span style="color:${c === 'up' ? '#047857' : c === 'down' ? '#be123c' : '#6b7a70'};font-weight:700">`)}</span></div>`).join('');
+  const recAll = recommendations(R, P, Rc), recs = recAll.slice(0, fit.recs); // ตัดตามพื้นที่จริงของหน้า A4 (ข้อเสนอแนะเรียงความสำคัญสูงก่อน)
   const priCls = { 'สูง': 'pri-h', 'กลาง': 'pri-m', 'ต่ำ': 'pri-l' };
   const excG = R.groups.filter((g) => g.excluded).map((g) => g.name).join(', ') || '-';
   const issN = ST.db.issues.reduce((t, x) => t + x.bad, 0);
@@ -3023,7 +3084,7 @@ function buildReport(withAppendix) {
       <div class="sec">${H(8, 'ข้อสังเกตสำคัญ')}${insHtml}</div>
       <div class="sec">${H(9, 'จังหวัดตามป้ายทะเบียน (คัน)')}<table><tbody>${R.provinces.slice(0, 5).map((p, i) => `<tr><td>${i + 1}. ${esc(p.name)}</td><td class="r">${fmt(p.count)}</td><td class="r">${pctS(R.unique ? p.count / R.unique : null)}</td></tr>`).join('')}</tbody></table></div>
     </div>
-    <div class="sec">${H(10, 'ข้อเสนอแนะ')}<table><thead><tr><th class="c" style="width:34px">#</th><th style="width:150px">ประเด็น</th><th>ข้อเสนอแนะ</th><th style="width:170px">ตัวเลขอ้างอิง</th><th class="c" style="width:78px">ความสำคัญ</th></tr></thead><tbody>
+    <div class="sec">${H(10, 'ข้อเสนอแนะ', recAll.length > recs.length ? ` <span style="font-weight:400;color:#6b7a70;font-size:11px">(สำคัญที่สุด ${recs.length} จาก ${recAll.length} ข้อ)</span>` : '')}<table><thead><tr><th class="c" style="width:34px">#</th><th style="width:150px">ประเด็น</th><th>ข้อเสนอแนะ</th><th style="width:170px">ตัวเลขอ้างอิง</th><th class="c" style="width:78px">ความสำคัญ</th></tr></thead><tbody>
       ${recs.map((r, i) => `<tr><td class="c">${i + 1}</td><td class="wrap">${esc(r.topic)}</td><td class="wrap">${esc(r.text)}</td><td class="wrap">${esc(r.ref)}</td><td class="c"><span class="${priCls[r.pri]}">${r.pri}</span></td></tr>`).join('')}</tbody></table></div>
     <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:10px;flex:1;min-height:0">
       <div class="sec">${H(11, 'นิยามและวิธีคำนวณ')}<div class="note">
@@ -3051,7 +3112,7 @@ function buildReport(withAppendix) {
       const prior = (d) => ST.db.days.some((x) => x < d && x >= d - R.returning.lookbackDays);
       for (let d = a; d <= b; d++) {
         const o = byDay.get(d), w = LPR.ymd(d).w, we = w === 0 || w === 6;
-        if (!o) { rowsH.push(`<tr><td>${dNum(d)}</td><td>${TH_D[w]}</td><td colspan="7" class="c" style="color:#be123c">${d >= todayBKK() ? 'ยังไม่ถึงวัน/ยังไม่จบวัน' : 'ไม่มีไฟล์ข้อมูล'}</td><td></td></tr>`); continue; }
+        if (!o) { rowsH.push(`<tr><td>${dNum(d)}</td><td>${TH_D[w]}</td><td colspan="7" class="c" style="color:#be123c">${d >= todayBKK() ? 'ยังไม่ถึงวัน/ยังไม่จบวัน' : (() => { const w = (ST.db.wrongDay || []).find((x) => x.fileDay === d && x.dir === 'enter'); return w ? 'ไฟล์ขาเข้าผิดวัน (เป็นข้อมูลวันที่ ' + dShortNoY(w.dataDay) + ')' : 'ไม่มีไฟล์ข้อมูล'; })()}</td><td></td></tr>`); continue; }
         const inf = ST.db.dayInfo.get(d);
         rowsH.push(`<tr${we ? ' style="background:#f6fbf6"' : ''}><td>${dNum(d)}</td><td>${TH_D[w]}</td><td class="r">${fmt(o.raw)}</td><td class="r"><b>${fmt(o.visits)}</b></td><td class="r">${fmt(o.unique)}</td><td class="r">${fmt(o.sameDayRep)}</td><td class="r">${pctS(o.unique ? o.sameDayRep / o.unique : null)}</td><td class="r">${prior(d) ? fmt(o.ret) : '-'}</td><td class="r">${prior(d) ? fmt(o.neu) : '-'}</td><td>${prior(d) ? '' : 'ไม่มีข้อมูลก่อนหน้าให้ตรวจลูกค้าเก่า '}${inf && inf.suspect ? '⚠ ข้อมูลอาจไม่ครบวัน' : ''}${R.missingExit.includes(d) ? ' ไม่มีไฟล์ขาออก' : ''}</td></tr>`);
       }
@@ -3079,16 +3140,26 @@ function buildReport(withAppendix) {
   }
   return { pages, apCount: appendixRows.length };
 }
-function openReport() {
+async function openReport(noAsk) {
   if (!ST.db) { toast('ยังไม่มีข้อมูลสำหรับสร้างรายงาน', 'warn'); return; }
+  // กำลังดึงข้อมูลย้อนหลัง → ตัวเลขช่วงก่อนหน้า/งวดเทียบยังไม่ครบ ถามก่อน (กันส่งรายงานที่ยังไม่สมบูรณ์โดยไม่รู้ตัว)
+  if (ST.syncProg && !noAsk && !(await confirmBox('กำลังดึงข้อมูลย้อนหลังจาก Google Drive', 'ตัวเลขช่วงก่อนหน้าและการเทียบงวดอาจยังไม่ครบ — ต้องการสร้างรายงานตอนนี้หรือไม่? (แนะนำรอให้ดึงเสร็จ)'))) return;
   const [ra, rb] = curRange(); if (!getAnalysis(ra, rb, false).nDataDays) { toast('ช่วงที่เลือกไม่มีข้อมูล — เลือกช่วงอื่นก่อนสร้างรายงาน', 'warn'); return; }
   APP_BUSY = true; $('rptModal').hidden = false; $('btnRptSave').hidden = true; ST.rptFiles = null; ST.rptName = null; $('rptAppendix').parentNode.hidden = false;
   const ap = $('rptAppendix').checked;
-  let built; try { built = buildReport(ap); } catch (e) { console.error(e); APP_BUSY = false; $('rptModal').hidden = true; toast('สร้างรายงานไม่สำเร็จ: ' + e.message, 'err', 8000); return; }
-  const { pages, apCount } = built;
   const body = $('rptBody'); const avail = Math.min(body.clientWidth || window.innerWidth, window.innerWidth) - 24;
   const sc = Math.min(1, avail / 1123);
-  body.innerHTML = pages.map((p) => `<div class="pg-holder" style="width:${1123 * sc}px;height:${794 * sc}px">${p.replace('class="a4"', `class="a4" style="transform:scale(${sc})"`)}</div>`).join('');
+  // v17: จัดพอดีหน้าอัตโนมัติ — ข้อมูลจริงที่มีปัญหาหลายอย่าง (ไฟล์ขาด/ผิดวัน/ไม่ครบวัน) ทำให้ข้อเสนอแนะยาวจนล้นหน้า 3
+  //   วัดความสูงจริงหลังวาง → ถ้าล้น ลดจำนวนข้อเสนอแนะ (เหลืออย่างน้อย 4) แล้วข้อสังเกต (อย่างน้อย 3) ทีละข้อ
+  const fit = { recs: 7, ins: 6 }; let built, pages, apCount;
+  for (let tries = 0; tries < 8; tries++) {
+    try { built = buildReport(ap, fit); } catch (e) { console.error(e); APP_BUSY = false; $('rptModal').hidden = true; toast('สร้างรายงานไม่สำเร็จ: ' + e.message, 'err', 8000); return; }
+    ({ pages, apCount } = built);
+    body.innerHTML = pages.map((p) => `<div class="pg-holder" style="width:${1123 * sc}px;height:${794 * sc}px">${p.replace('class="a4"', `class="a4" style="transform:scale(${sc})"`)}</div>`).join('');
+    const p3 = body.querySelectorAll('.a4')[2], rb = p3 && p3.querySelector('.rb');
+    if (!rb || rb.scrollHeight <= rb.clientHeight + 2) break;
+    if (fit.recs > 4) fit.recs--; else if (fit.ins > 3) fit.ins--; else break;
+  }
   $('rptTitle').textContent = 'ตัวอย่างรายงาน A4 · ' + pages.length + ' หน้า' + (ap ? ' (ภาคผนวก ' + fmt(apCount) + ' คัน)' : '');
   
 }
@@ -3163,7 +3234,9 @@ const Splash = (() => {
   function lock() {
     if (APP_BUSY || !$('rptModal').hidden) { resetIdle(); return; } // ไม่พักจอระหว่างนำเข้า/ดูรายงาน
     locked = true; clearTimeout(idleT); $('spHint').textContent = 'พักหน้าจอ — แตะเพื่อใช้งานต่อ';
-    sp.classList.remove('hide'); document.body.classList.add('locked'); startAuto();
+    // v17 แก้บั๊ก: เดิมเรียก startAuto() → หน้าพักกลับเข้าแอปเองใน 3 วินาที (พักหน้าจอไม่มีผล) · ตอนนี้รอผู้ใช้แตะ/กดปุ่มเท่านั้น
+    clearTimeout(enterT); clearInterval(barT); bar.style.width = '0';
+    sp.classList.remove('hide'); document.body.classList.add('locked');
   }
   function resetIdle() { if (locked) return; clearTimeout(idleT); idleT = setTimeout(lock, IDLE()); }
   ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll', 'input', 'mousemove'].forEach((ev) => window.addEventListener(ev, () => { if (!locked) resetIdle(); }, { passive: true, capture: true }));
@@ -3317,7 +3390,7 @@ function handleEvents() {
     // กด "/" เพื่อค้นหาทะเบียนเร็ว (ยกเว้นกำลังพิมพ์ในช่องอื่น)
     if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) { e.preventDefault(); $('qsInput').focus(); }
   });
-  let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!$('rptModal').hidden) openReport(); }, 250); });
+  let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!$('rptModal').hidden && !ST.rptName) openReport(true); }, 250); });
 }
 
 // ===================================================================
@@ -3325,6 +3398,8 @@ function handleEvents() {
 // ===================================================================
 async function init() {
   applyLook(); handleEvents(); Splash.start();
+  // v17: ขอให้เบราว์เซอร์เก็บข้อมูลถาวร — กันเบราว์เซอร์ล้าง IndexedDB เอง (เช่น Safari ไม่ได้เปิด 7 วัน) จนต้องดึงใหม่ทั้งหมด
+  try { if (navigator.storage && navigator.storage.persisted) navigator.storage.persisted().then((p) => { ST.persisted = p; if (!p && navigator.storage.persist) navigator.storage.persist().then((ok) => { ST.persisted = ok; }); }).catch(() => {}); } catch (e) {}
   try {
     ST.files = await loadStore();
     try { await IDB.del('kv', 'dir'); } catch (e) {} // v13: เลิกเชื่อมโฟลเดอร์ในเครื่อง (ดึงจาก Drive อย่างเดียว)
